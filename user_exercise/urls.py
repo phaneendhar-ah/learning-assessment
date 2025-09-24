@@ -14,6 +14,7 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.urls import include, path
 from django.contrib import admin
 from django.urls import path
 
@@ -27,6 +28,7 @@ from django.urls import path
 from .views import (
     CountryListCreateView,
     CountryRetrieveUpdateDestroyView,
+    RefreshTokenView,
     SignUpView,
     UserListCreateView, 
     UserRetrieveUpdateDestroyView,
@@ -40,6 +42,7 @@ urlpatterns = [
     path("auth/signin/", SignInView.as_view(), name="sign-in"),
     path("auth/signout/", SignOutView.as_view(), name="sign-out"),
     path("auth/signup/", SignUpView.as_view(), name="sign-up"),
+    path("auth/refresh/", RefreshTokenView.as_view(), name="token-refresh"),
 
     path("countries/", CountryListCreateView.as_view(), name="country-list-create"),
     path("countries/<uuid:pk>/", CountryRetrieveUpdateDestroyView.as_view(), name="country-detail"),
@@ -51,4 +54,6 @@ urlpatterns = [
 
     path("cities/", CityListCreateView.as_view(), name="city-list-create"),
     path("cities/<uuid:pk>/", CityRetrieveUpdateDestroyView.as_view(), name="city-detail"),
+
+    path("silk/", include("silk.urls")),
 ]

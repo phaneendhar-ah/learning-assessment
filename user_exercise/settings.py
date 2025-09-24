@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 import os
 from pathlib import Path
+import datetime
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -43,9 +44,14 @@ INSTALLED_APPS = [
     'user_exercise',
     'rest_framework',
     'rest_framework.authtoken',
+    "rest_framework_simplejwt.token_blacklist",
+    'silk',
 ]
 
 MIDDLEWARE = [
+    'silk.middleware.SilkyMiddleware',
+
+
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -140,7 +146,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
@@ -148,3 +154,20 @@ REST_FRAMEWORK = {
 }
 
 AUTH_USER_MODEL = "user_exercise.User"
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': datetime.timedelta(hours=5),
+    'REFRESH_TOKEN_LIFETIME': datetime.timedelta(days=1),     
+
+}
+
+
+STATIC_ROOT = os.path.join(os.path.dirname(BASE_DIR), "static_in_env")
+
+#before you change this make sure to create a folder "static" in project directory, otherwise it will throw an error.
+
+STATICFILES_DIRS = [
+        os.path.join(BASE_DIR, 'static'),
+        ]
+
+STATIC_URL = '/static/'

@@ -3,7 +3,8 @@ from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.contrib.auth import authenticate
-
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.tokens import RefreshToken
 from .models import User, State, City, Country
 from .serializers import UserSerializer, UserCreateSerializer, StateSerializer, CitySerializer, CountrySerializer
 from .pagination import UserCursorPagination
@@ -30,57 +31,44 @@ class UserRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
 
-class SignInView(APIView):
+class SignInView(TokenObtainPairView):
+    """
+    POST { "username": "user", "password": "pass" }
+    Response: { "refresh": "...", "access": "..." }
+    """
     permission_classes = [permissions.AllowAny]
 
-    def post(self, request):
-        username = request.data.get("username")
-        password = request.data.get("password")
 
-        if not username or not password:
-            return Response({"error": "Username and password required"}, status=status.HTTP_400_BAD_REQUEST)
-
-        user = authenticate(username=username, password=password)
-
-        if not user:
-            return Response({"error": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED)
-
-        token, _ = Token.objects.get_or_create(user=user)
-
-        return Response({
-            "token": token.key,
-            "user": {
-                "username": user.username,
-                "first_name": user.first_name,
-                "last_name": user.last_name,
-            }
-        })
+class RefreshTokenView(TokenRefreshView):
+    permission_classes = [permissions.AllowAny]
 
 
 class SignOutView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        request.user.auth_token.delete()
-        return Response({"message": "Signed out successfully"}, status=status.HTTP_200_OK)
+        try:
+            refresh_token = request.data["refresh"]
+            token = RefreshToken(refresh_token)
+            token.blacklist()
+            return Response({"message": "Signed out successfully"}, status=status.HTTP_200_OK)
+        except Exception:
+            return Response({"error": "Invalid refresh token"}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class SignUpView(generics.CreateAPIView):
-    """
-    Sign up new users.
-    """
     queryset = User.objects.all()
     serializer_class = UserCreateSerializer
     permission_classes = [permissions.AllowAny]
 
     def perform_create(self, serializer):
-        user = serializer.save()
-        token, _ = Token.objects.get_or_create(user=user)
-        self.token = token
+        self.user = serializer.save()
 
     def create(self, request, *args, **kwargs):
         response = super().create(request, *args, **kwargs)
-        response.data["token"] = self.token.key
+        refresh = RefreshToken.for_user(self.user)
+        response.data["refresh"] = str(refresh)
+        response.data["access"] = str(refresh.access_token)
         return response
 
 class CountryListCreateView(generics.ListCreateAPIView):

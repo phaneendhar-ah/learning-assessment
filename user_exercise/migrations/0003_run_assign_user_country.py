@@ -1,16 +1,21 @@
-from django.db import migrations, models
-import uuid
+from django.db import migrations
 import random
 
+
 def assign_random_user(apps, schema_editor):
-    Country = apps.get_model('user_exercise', 'Country')
     User = apps.get_model('user_exercise', 'User')
+    Country = apps.get_model('user_exercise', 'Country')
+
     users = list(User.objects.all())
-    countries = list(Country.objects.all())
-    for user in users:
-        country = random.choice(countries)
-        user.country = country
-        user.save()
+    if not users:
+        return 
+
+    countries_to_update = []
+    for country in Country.objects.iterator(batch_size=300): 
+        country.my_user = random.choice(users)
+        countries_to_update.append(country)
+
+    Country.objects.bulk_update(countries_to_update, ['my_user'], batch_size=300)
 
 class Migration(migrations.Migration):
 
@@ -19,5 +24,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(assign_random_user, reverse_code=migrations.RunPython.noop)
+        migrations.RunPython(assign_random_user, reverse_code=migrations.RunPython.noop),
     ]
