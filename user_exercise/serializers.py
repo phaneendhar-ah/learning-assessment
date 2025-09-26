@@ -75,7 +75,7 @@ class CitySerializer(serializers.ModelSerializer):
         state = self.context.get("my_state")
         user = self.context["request"].user
         self._unique_within_state_check(state, validated_data["name"], validated_data["city_code"])
-        return City.objects.create(my_user=user, my_state=state, **validated_data)
+        return City.objects.create(my_state=state, **validated_data)
 
     def update(self, instance, validated_data):
         # validate uniqueness in the state scope
@@ -93,7 +93,7 @@ class StateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = State
-        fields = ["id", "name", "cities"]
+        fields = ["id", "name", "cities", "gst_code", "state_code"]
 
     def validate_name(self, value):
         if not value or not value.strip():
@@ -107,13 +107,21 @@ class StateSerializer(serializers.ModelSerializer):
         if qs.filter(name__iexact=name).exists():
             raise serializers.ValidationError({"name": "State with this name already exists in the country."})
 
+    def validate(self, data):
+        if "gst_code" in data:
+            qs = State.objects.filter(gst_code__iexact=data["gst_code"])
+            if qs.exists():
+                raise serializers.ValidationError({"gst_code": "GST code must be unique."})
+        return data
+
     def create(self, validated_data):
-        # country must be set by caller
-        country = self.context.get("my_country")
-        user = self.context["request"].user
+        if "my_country" not in validated_data:
+            country = self.context.get("my_country")
+        else:
+            country = validated_data.pop("my_country")
         cities_data = validated_data.pop("cities", [])
         self._unique_within_country_check(country, validated_data["name"])
-        state = State.objects.create(my_user=user, my_country=country, **validated_data)
+        state = State.objects.create(my_country=country, **validated_data)
 
         # create cities
         for city_data in cities_data:
@@ -123,7 +131,6 @@ class StateSerializer(serializers.ModelSerializer):
         return state
 
     def update(self, instance, validated_data):
-        # If cities provided we will replace existing cities with provided list
         cities_data = validated_data.pop("cities", None)
         self._unique_within_country_check(instance.my_country, validated_data.get("name", instance.name), instance=instance)
 
@@ -151,7 +158,6 @@ class CountrySerializer(serializers.ModelSerializer):
             "name",
             "country_code",
             "phone_code",
-            "gst_code",
             "curr_symbol",
             "states",
         ]
@@ -194,13 +200,6 @@ class CountrySerializer(serializers.ModelSerializer):
             if qs.exists():
                 raise serializers.ValidationError({"phone_code": "Phone code must be unique."})
 
-        if "gst_code" in data:
-            qs = Country.objects.filter(gst_code__iexact=data["gst_code"])
-            if country_instance:
-                qs = qs.exclude(pk=country_instance.pk)
-            if qs.exists():
-                raise serializers.ValidationError({"gst_code": "GST code must be unique."})
-
         return data
 
     @transaction.atomic
@@ -213,6 +212,7 @@ class CountrySerializer(serializers.ModelSerializer):
 
         # create states (with cities handled inside StateSerializer)
         for state_data in states_data:
+            state_data.update({"my_country": country})
             state_serializer = StateSerializer(
                 data=state_data,
                 context={"request": self.context["request"], "my_country": country},

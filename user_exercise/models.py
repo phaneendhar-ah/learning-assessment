@@ -34,7 +34,6 @@ class Country(models.Model):
     name = models.CharField(max_length=100)
     country_code = models.CharField(max_length=10, unique=True)
     phone_code = models.CharField(max_length=10, unique=True)
-    gst_code = models.CharField(max_length=20, unique=True)
     curr_symbol = models.CharField(max_length=10, blank=True, null=True)
 
     def __str__(self):
@@ -47,9 +46,10 @@ class State(models.Model):
     - Belongs to a user and a country
     - State name must be unique within the same country
     """
-    my_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="states")
     my_country = models.ForeignKey(Country, on_delete=models.CASCADE, related_name="states")
+    state_code = models.CharField(max_length=10, unique=True)
     name = models.CharField(max_length=100)
+    gst_code = models.CharField(max_length=20, unique=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
     class Meta:
@@ -67,7 +67,6 @@ class City(models.Model):
     - city_code must also be unique within a state
     - Population must be greater than sum of adult males and females
     """
-    my_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="cities")
     my_state = models.ForeignKey(State, on_delete=models.CASCADE, related_name="cities")
     name = models.CharField(max_length=100)
     city_code = models.CharField(max_length=10)
